@@ -22,11 +22,14 @@ export default function SelfServe({
   entries,
   date,
   onSaved,
+  onPlayerChange,
 }: {
   players: Player[];
   entries: Entry[];
   date: string;
   onSaved: () => void;
+  /** Called with the selected player's id whenever it changes. */
+  onPlayerChange?: (playerId: string | null) => void;
 }) {
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [pick, setPick] = useState<Pick | null>(null);
@@ -38,6 +41,10 @@ export default function SelfServe({
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) setPlayerId(saved);
   }, []);
+
+  useEffect(() => {
+    onPlayerChange?.(playerId);
+  }, [playerId, onPlayerChange]);
 
   // Reset the in-progress selection when the player or date changes
   useEffect(() => {

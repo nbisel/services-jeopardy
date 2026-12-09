@@ -11,7 +11,7 @@ Each workday has a dollar value (Mon $200, Tue $600, Wed $1,000, Thu $400, Fri $
 ## Pages
 
 - **Today** — log your own score (three big buttons) or host-mode a whole group at once
-- **Leaderboard** — weekly ✅/❌ grid, monthly podium, annual YTD pivot
+- **Leaderboard** — weekly ✅/❌ grid, monthly podium, annual YTD pivot, and an Event tab for one-off events (dates set in `lib/event.ts`; share `/?event` to log and `/leaderboard?event` for results)
 - **Records** — 🔥 streaks, hall of fame, head-to-head comparisons
 - **Charts** — monthly score race, correct-rate by weekday, Sunday risk profiles
 

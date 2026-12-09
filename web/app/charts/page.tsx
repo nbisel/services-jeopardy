@@ -17,8 +17,9 @@ import {
   LabelList,
 } from "recharts";
 import { useScores } from "@/lib/useScores";
-import { raceData, wagerProfiles, weekdayWinRates } from "@/lib/stats";
-import { fmtMoney, todayStr } from "@/lib/rules";
+import { raceData, rangeRaceData, wagerProfiles, weekdayWinRates } from "@/lib/stats";
+import { fmtMoney, parseDateStr, todayStr } from "@/lib/rules";
+import { EVENT, eventDates, isEventDate } from "@/lib/event";
 import LoadingSpinner from "@/components/LoadingSpinner";
 
 // Categorical slots validated against the navy card surface (dataviz skill);
@@ -50,6 +51,10 @@ const tooltipStyle = {
   fontSize: 13,
 };
 
+function eventLabel(date: string) {
+  return parseDateStr(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
 export default function ChartsPage() {
   const { entries, loading, error } = useScores();
   const [monthOffset, setMonthOffset] = useState(0);
@@ -63,6 +68,12 @@ export default function ChartsPage() {
   const race = useMemo(() => raceData(entries, year, month), [entries, year, month]);
   const weekdays = useMemo(() => weekdayWinRates(entries), [entries]);
   const wagers = useMemo(() => wagerProfiles(entries), [entries]);
+  const evDates = useMemo(() => eventDates(), []);
+  const eventRace = useMemo(() => rangeRaceData(entries, evDates), [entries, evDates]);
+  const eventPlayerCount = useMemo(
+    () => new Set(entries.filter((e) => isEventDate(e.date)).map((e) => e.player)).size,
+    [entries]
+  );
 
   if (loading) return <LoadingSpinner label="Loading charts" />;
   if (error) return <p className="text-center text-sm text-down">Couldn’t load data: {error}</p>;
@@ -70,9 +81,75 @@ export default function ChartsPage() {
     return <p className="text-center text-sm text-ink3">No scores yet — charts will appear once the games begin.</p>;
 
   const lastIdx = race.data.length - 1;
+  const eventLastIdx = eventRace.data.length - 1;
 
   return (
     <div className="space-y-5">
+      {/* Event race */}
+      <section className="rounded-2xl border border-gold/40 bg-card p-5">
+        <h2 className="mb-1 text-lg font-bold">🎄 {EVENT.name} Race</h2>
+        <p className="mb-4 text-xs text-ink3">
+          Cumulative winnings across the event, {eventLabel(evDates[0])} – {eventLabel(evDates[evDates.length - 1])}.
+          {eventPlayerCount > eventRace.series.length && ` Showing the top ${eventRace.series.length} of ${eventPlayerCount} players.`}
+        </p>
+        {eventRace.data.length === 0 ? (
+          <p className="py-8 text-center text-sm text-ink3">No event scores yet.</p>
+        ) : (
+          <ResponsiveContainer width="100%" height={340}>
+            <LineChart data={eventRace.data} margin={{ top: 8, right: 64, bottom: 0, left: 8 }}>
+              <CartesianGrid stroke={CHROME.grid} strokeWidth={1} vertical={false} />
+              <XAxis
+                dataKey="day"
+                stroke={CHROME.axis}
+                tick={{ fill: CHROME.axis, fontSize: 12 }}
+                tickLine={false}
+                tickFormatter={(d: number) => `Day ${d}`}
+              />
+              <YAxis
+                stroke={CHROME.axis}
+                tick={{ fill: CHROME.axis, fontSize: 12 }}
+                tickLine={false}
+                tickFormatter={(v: number) => fmtMoney(v)}
+                width={70}
+              />
+              <Tooltip
+                contentStyle={tooltipStyle}
+                formatter={(v) => fmtMoney(Number(v))}
+                labelFormatter={(d) => `Day ${d} · ${eventLabel(evDates[Number(d) - 1])}`}
+              />
+              <Legend wrapperStyle={{ fontSize: 13 }} />
+              {eventRace.series.map((name, i) => (
+                <Line
+                  key={name}
+                  type="monotone"
+                  dataKey={name}
+                  stroke={SERIES_COLORS[i % SERIES_COLORS.length]}
+                  strokeWidth={2}
+                  dot={false}
+                  activeDot={{ r: 4 }}
+                  isAnimationActive={false}
+                  label={(props: { x?: number | string; y?: number | string; index?: number }) =>
+                    props.index === eventLastIdx && props.x !== undefined && props.y !== undefined ? (
+                      <text
+                        x={Number(props.x) + 6}
+                        y={Number(props.y) + 4}
+                        fill={SERIES_COLORS[i % SERIES_COLORS.length]}
+                        fontSize={12}
+                        fontWeight={700}
+                      >
+                        {name}
+                      </text>
+                    ) : (
+                      <g />
+                    )
+                  }
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
+        )}
+      </section>
+
       {/* Score race */}
       <section className="rounded-2xl border border-line bg-card p-5">
         <div className="mb-1 flex items-center justify-between">
