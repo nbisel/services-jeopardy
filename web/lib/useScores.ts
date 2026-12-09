@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "./supabase";
 import type { Entry, Player, Score } from "./types";
+import { EVENT_ONLY, isEventDate } from "./event";
 
 const PAGE = 1000;
 
@@ -37,7 +38,7 @@ export function useScores() {
         ),
       ]);
       setPlayers(p);
-      setScores(s);
+      setScores(EVENT_ONLY ? s.filter((x) => isEventDate(x.date)) : s);
       setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Failed to load data");

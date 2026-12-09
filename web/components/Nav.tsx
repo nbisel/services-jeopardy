@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { EVENT_ONLY } from "@/lib/event";
 
 const LINKS = [
   { href: "/", label: "Today" },
@@ -10,7 +11,7 @@ const LINKS = [
   { href: "/badges", label: "Badges" },
   { href: "/records", label: "Records" },
   { href: "/charts", label: "Charts" },
-];
+].filter((l) => !(EVENT_ONLY && l.href === "/solo"));
 
 export default function Nav() {
   const pathname = usePathname();

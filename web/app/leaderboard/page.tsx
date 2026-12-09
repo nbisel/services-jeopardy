@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useScores } from "@/lib/useScores";
 import { annualPivot, monthlyTotals, rangeRows, weeklyRows } from "@/lib/stats";
-import { EVENT, eventDates, urlHasEventFlag } from "@/lib/event";
+import { EVENT, EVENT_ONLY, eventDates, urlHasEventFlag } from "@/lib/event";
 import { monthlyBadges } from "@/lib/badges";
 import {
   DAY_ABBREV,
@@ -20,8 +20,10 @@ import NamePlate from "@/components/NamePlate";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import BadgeStrip from "@/components/BadgeStrip";
 
-const TABS = ["Weekly", "Monthly", "Annual", "Event"] as const;
-type Tab = (typeof TABS)[number];
+const ALL_TABS = ["Weekly", "Monthly", "Annual", "Event"] as const;
+type Tab = (typeof ALL_TABS)[number];
+// The other tabs are relative to today, so the event-only build shows just the event
+const TABS: readonly Tab[] = EVENT_ONLY ? ["Event"] : ALL_TABS;
 
 function cell(result: ResultCode | null) {
   if (result === null) return <span className="text-ink3">·</span>;
@@ -92,7 +94,7 @@ function totalClass(n: number) {
 
 export default function LeaderboardPage() {
   const { entries, loading, error } = useScores();
-  const [tab, setTab] = useState<Tab>("Weekly");
+  const [tab, setTab] = useState<Tab>(EVENT_ONLY ? "Event" : "Weekly");
 
   // Shareable link: /leaderboard?event opens straight on the event standings
   useEffect(() => {

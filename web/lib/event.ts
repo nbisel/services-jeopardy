@@ -11,6 +11,14 @@ export const EVENT = {
   end: "2026-11-29", // Sunday (inclusive)
 } as const;
 
+/**
+ * Event-only build: every page shows just the event's dates and scores, the
+ * Today page opens on Day 1 and can only log event dates, and features tied to
+ * "today" (Catch Up, the weekly/monthly/annual tabs, Solo Trivia) are hidden.
+ * Set on the `holiday-party-event-only` branch only. Keep false on main.
+ */
+export const EVENT_ONLY: boolean = true;
+
 /** Every date in the event, in order (inclusive of start and end). */
 export function eventDates(): string[] {
   const dates: string[] = [];

@@ -19,7 +19,7 @@ import {
 import { useScores } from "@/lib/useScores";
 import { raceData, rangeRaceData, wagerProfiles, weekdayWinRates } from "@/lib/stats";
 import { fmtMoney, parseDateStr, todayStr } from "@/lib/rules";
-import { EVENT, eventDates, isEventDate } from "@/lib/event";
+import { EVENT, EVENT_ONLY, eventDates, isEventDate } from "@/lib/event";
 import LoadingSpinner from "@/components/LoadingSpinner";
 
 // Categorical slots validated against the navy card surface (dataviz skill);
@@ -150,7 +150,8 @@ export default function ChartsPage() {
         )}
       </section>
 
-      {/* Score race */}
+      {/* Score race (month-based; hidden in the event-only build) */}
+      {!EVENT_ONLY && (
       <section className="rounded-2xl border border-line bg-card p-5">
         <div className="mb-1 flex items-center justify-between">
           <h2 className="text-lg font-bold">🏁 Score Race</h2>
@@ -230,6 +231,7 @@ export default function ChartsPage() {
           </ResponsiveContainer>
         )}
       </section>
+      )}
 
       {/* Weekday win rate */}
       <section className="rounded-2xl border border-line bg-card p-5">

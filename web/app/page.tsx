@@ -9,7 +9,7 @@ import CatchUp from "@/components/CatchUp";
 import ManagePlayers from "@/components/ManagePlayers";
 import { useScores } from "@/lib/useScores";
 import { missingForRange } from "@/lib/missing";
-import { EVENT, eventDates, isEventDate, urlHasEventFlag } from "@/lib/event";
+import { EVENT, EVENT_ONLY, eventDates, isEventDate, urlHasEventFlag } from "@/lib/event";
 import {
   DAY_ABBREV,
   addDaysStr,
@@ -30,12 +30,13 @@ type Mode = "me" | "host" | "catchup";
 const MODES: [Mode, string][] = [
   ["me", "My Score"],
   ["host", "Host Mode"],
-  ["catchup", "Catch Up"],
+  // Catch Up works on windows relative to today, so it's hidden in the event-only build
+  ...(EVENT_ONLY ? [] : ([["catchup", "Catch Up"]] as [Mode, string][])),
 ];
 
 export default function TodayPage() {
   const { players, entries, loading, error, refetch } = useScores();
-  const [date, setDate] = useState(todayStr());
+  const [date, setDate] = useState(EVENT_ONLY ? EVENT.start : todayStr());
   const [mode, setMode] = useState<Mode>("me");
   const [showMissing, setShowMissing] = useState(false);
   const [showManage, setShowManage] = useState(false);
@@ -44,7 +45,7 @@ export default function TodayPage() {
 
   useEffect(() => {
     const saved = localStorage.getItem("sjt-mode");
-    if (saved === "host" || saved === "me" || saved === "catchup") setMode(saved);
+    if (saved === "host" || saved === "me" || (saved === "catchup" && !EVENT_ONLY)) setMode(saved);
     // Shareable link: /?event opens on the event's first day with the day picker
     if (urlHasEventFlag()) {
       setEventLink(true);
@@ -59,7 +60,7 @@ export default function TodayPage() {
 
   const sunday = isSunday(date);
   const value = dayValue(date);
-  const showEventDays = eventLink || isEventDate(date);
+  const showEventDays = EVENT_ONLY || eventLink || isEventDate(date);
   const evDates = eventDates();
   const loggedDates = new Set(
     mode === "me" && myPlayerId
@@ -93,8 +94,12 @@ export default function TodayPage() {
         <input
           type="date"
           value={date}
-          max={maxEntryDateStr()}
-          onChange={(e) => e.target.value && setDate(e.target.value)}
+          min={EVENT_ONLY ? EVENT.start : undefined}
+          max={EVENT_ONLY ? EVENT.end : maxEntryDateStr()}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v && (!EVENT_ONLY || isEventDate(v))) setDate(v);
+          }}
           className="mb-3 rounded-md border border-line bg-card2 px-3 py-1.5 text-sm text-ink2"
           aria-label="Entry date"
         />
@@ -150,7 +155,7 @@ export default function TodayPage() {
       )}
 
       {/* Who hasn't played */}
-      {!loading && !error && players.some((p) => p.active) && (
+      {!EVENT_ONLY && !loading && !error && players.some((p) => p.active) && (
         <section className="rounded-xl border border-line bg-card px-4 py-3 text-sm">
           {behind.length === 0 ? (
             <p className="text-center text-up">✓ Everyone’s caught up this week.</p>
