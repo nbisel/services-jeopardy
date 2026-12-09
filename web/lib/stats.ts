@@ -43,6 +43,40 @@ export function weeklyRows(entries: Entry[], weekStart: string): WeekRow[] {
   return [...rows.values()].sort((a, b) => b.total - a.total);
 }
 
+export type RangeRow = {
+  player: string;
+  cells: (ResultCode | null)[]; // one per date in the range
+  weekTotals: number[]; // one per 7-day block of the range
+  total: number;
+};
+
+/** Per-player results and totals across an arbitrary run of dates (e.g. an event). */
+export function rangeRows(entries: Entry[], dates: string[]): RangeRow[] {
+  const index = new Map(dates.map((d, i) => [d, i]));
+  const weeks = Math.ceil(dates.length / 7);
+  const rows = new Map<string, RangeRow>();
+  for (const e of entries) {
+    const i = index.get(e.date);
+    if (i === undefined) continue;
+    let row = rows.get(e.player);
+    if (!row) {
+      row = {
+        player: e.player,
+        cells: Array(dates.length).fill(null),
+        weekTotals: Array(weeks).fill(0),
+        total: 0,
+      };
+      rows.set(e.player, row);
+    }
+    row.cells[i] = e.result;
+    row.weekTotals[Math.floor(i / 7)] += e.amount;
+    row.total += e.amount;
+  }
+  return [...rows.values()].sort(
+    (a, b) => b.total - a.total || a.player.localeCompare(b.player)
+  );
+}
+
 export function monthlyTotals(
   entries: Entry[],
   year: number,
@@ -339,6 +373,43 @@ export function raceData(
       }
     }
     const point: RacePoint = { day } as RacePoint;
+    for (const p of series) point[p] = cum.get(p)!;
+    data.push(point);
+  }
+  return { data, series };
+}
+
+/**
+ * Cumulative score per player across a run of dates (e.g. an event).
+ * `day` is the 1-based position in `dates`; series limited to `maxSeries` by final total.
+ */
+export function rangeRaceData(
+  entries: Entry[],
+  dates: string[],
+  maxSeries = 8
+): { data: RacePoint[]; series: string[] } {
+  const inRange = new Set(dates);
+  const rangeEntries = entries.filter((e) => inRange.has(e.date));
+  if (rangeEntries.length === 0) return { data: [], series: [] };
+
+  const totals = new Map<string, number>();
+  for (const e of rangeEntries) totals.set(e.player, (totals.get(e.player) ?? 0) + e.amount);
+  const series = [...totals.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, maxSeries)
+    .map(([p]) => p)
+    .sort(); // fixed alphabetical order so colors stay stable
+
+  const lastDate = rangeEntries.reduce((max, e) => (e.date > max ? e.date : max), "");
+  const cum = new Map(series.map((p) => [p, 0]));
+  const data: RacePoint[] = [];
+  for (let i = 0; i < dates.length && dates[i] <= lastDate; i++) {
+    for (const e of rangeEntries) {
+      if (e.date === dates[i] && cum.has(e.player)) {
+        cum.set(e.player, cum.get(e.player)! + e.amount);
+      }
+    }
+    const point: RacePoint = { day: i + 1 } as RacePoint;
     for (const p of series) point[p] = cum.get(p)!;
     data.push(point);
   }

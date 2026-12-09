@@ -9,7 +9,9 @@ import CatchUp from "@/components/CatchUp";
 import ManagePlayers from "@/components/ManagePlayers";
 import { useScores } from "@/lib/useScores";
 import { missingForRange } from "@/lib/missing";
+import { EVENT, eventDates, isEventDate, urlHasEventFlag } from "@/lib/event";
 import {
+  DAY_ABBREV,
   addDaysStr,
   dayName,
   dayValue,
@@ -17,8 +19,10 @@ import {
   formatDateLong,
   isSunday,
   maxEntryDateStr,
+  parseDateStr,
   todayStr,
   weekStartStr,
+  weekdayMon0,
 } from "@/lib/rules";
 
 type Mode = "me" | "host" | "catchup";
@@ -35,10 +39,17 @@ export default function TodayPage() {
   const [mode, setMode] = useState<Mode>("me");
   const [showMissing, setShowMissing] = useState(false);
   const [showManage, setShowManage] = useState(false);
+  const [eventLink, setEventLink] = useState(false);
+  const [myPlayerId, setMyPlayerId] = useState<string | null>(null);
 
   useEffect(() => {
     const saved = localStorage.getItem("sjt-mode");
     if (saved === "host" || saved === "me" || saved === "catchup") setMode(saved);
+    // Shareable link: /?event opens on the event's first day with the day picker
+    if (urlHasEventFlag()) {
+      setEventLink(true);
+      setDate(EVENT.start);
+    }
   }, []);
 
   function switchMode(m: Mode) {
@@ -48,6 +59,13 @@ export default function TodayPage() {
 
   const sunday = isSunday(date);
   const value = dayValue(date);
+  const showEventDays = eventLink || isEventDate(date);
+  const evDates = eventDates();
+  const loggedDates = new Set(
+    mode === "me" && myPlayerId
+      ? entries.filter((e) => e.player_id === myPlayerId).map((e) => e.date)
+      : []
+  );
 
   // "Who hasn't played" — current week, up through today only.
   const today = todayStr();
@@ -93,6 +111,43 @@ export default function TodayPage() {
             : `${dayName(date)}s are worth ${fmtMoney(value)} — get it right or pay the price.`}
         </p>
       </section>
+
+      {/* Event day picker */}
+      {showEventDays && (
+        <section className="rounded-2xl border border-gold/40 bg-card p-4">
+          <h2 className="text-center text-sm font-bold">🎄 {EVENT.name}</h2>
+          <p className="mb-3 text-center text-xs text-ink3">
+            Tap a day to log it. Finish Mon–Sat before each Sunday wager.
+          </p>
+          <div className="grid grid-cols-7 gap-1.5">
+            {evDates.map((d, i) => {
+              const selected = d === date;
+              const logged = loggedDates.has(d);
+              return (
+                <button
+                  key={d}
+                  onClick={() => setDate(d)}
+                  aria-pressed={selected}
+                  aria-label={`Day ${i + 1}, ${formatDateLong(d)}${logged ? ", logged" : ""}`}
+                  className={`rounded-lg border px-1 py-1.5 text-center text-xs leading-tight transition-colors ${
+                    selected
+                      ? "border-gold bg-gold text-board"
+                      : logged
+                        ? "border-up/50 bg-up/10 text-ink"
+                        : "border-line text-ink2 hover:bg-card2"
+                  }`}
+                >
+                  <div className="font-bold">Day {i + 1}</div>
+                  <div>
+                    {DAY_ABBREV[weekdayMon0(d)]} {parseDateStr(d).getDate()}
+                  </div>
+                  <div className="h-4">{logged ? "✓" : isSunday(d) ? "🎲" : ""}</div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Who hasn't played */}
       {!loading && !error && players.some((p) => p.active) && (
@@ -155,7 +210,13 @@ export default function TodayPage() {
         ) : error ? (
           <p className="text-center text-sm text-down">Couldn’t load data: {error}</p>
         ) : mode === "me" ? (
-          <SelfServe players={players} entries={entries} date={date} onSaved={refetch} />
+          <SelfServe
+            players={players}
+            entries={entries}
+            date={date}
+            onSaved={refetch}
+            onPlayerChange={setMyPlayerId}
+          />
         ) : mode === "host" ? (
           <HostGrid players={players} entries={entries} date={date} onSaved={refetch} />
         ) : (

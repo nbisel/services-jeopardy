@@ -1,23 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useScores } from "@/lib/useScores";
-import { annualPivot, monthlyTotals, weeklyRows } from "@/lib/stats";
+import { annualPivot, monthlyTotals, rangeRows, weeklyRows } from "@/lib/stats";
+import { EVENT, eventDates, urlHasEventFlag } from "@/lib/event";
 import { monthlyBadges } from "@/lib/badges";
 import {
   DAY_ABBREV,
+  addDaysStr,
   MONTHS,
   fmtMoney,
   parseDateStr,
   todayStr,
   weekStartStr,
+  weekdayMon0,
 } from "@/lib/rules";
 import type { Entry, ResultCode } from "@/lib/types";
 import NamePlate from "@/components/NamePlate";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import BadgeStrip from "@/components/BadgeStrip";
 
-const TABS = ["Weekly", "Monthly", "Annual"] as const;
+const TABS = ["Weekly", "Monthly", "Annual", "Event"] as const;
 type Tab = (typeof TABS)[number];
 
 function cell(result: ResultCode | null) {
@@ -46,9 +49,55 @@ function exportCsv(entries: Entry[]) {
   URL.revokeObjectURL(url);
 }
 
+function shortDate(date: string) {
+  return parseDateStr(date).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function Podium({ ranked }: { ranked: { player: string; total: number }[] }) {
+  return (
+    <div className="mb-5 flex items-end justify-center gap-3">
+      {[1, 0, 2].map((rank) => {
+        const p = ranked[rank];
+        if (!p) return null;
+        const heights = ["h-28", "h-20", "h-16"];
+        const medals = ["🥇", "🥈", "🥉"];
+        return (
+          <div key={p.player} className="flex w-28 flex-col items-center gap-1">
+            <span className="text-2xl">{medals[rank]}</span>
+            <span className="font-display max-w-full truncate text-sm font-bold tracking-wide">
+              {p.player}
+            </span>
+            <span
+              className={`font-display text-xs font-semibold tabular-nums ${
+                p.total >= 0 ? "text-up" : "text-down"
+              }`}
+            >
+              {fmtMoney(p.total)}
+            </span>
+            <div
+              className={`w-full rounded-t-lg border border-line bg-card2 ${heights[rank]} ${
+                rank === 0 ? "border-gold/60 bg-gold/15" : ""
+              }`}
+            />
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function totalClass(n: number) {
+  return n > 0 ? "text-up" : n < 0 ? "text-down" : "text-ink2";
+}
+
 export default function LeaderboardPage() {
   const { entries, loading, error } = useScores();
   const [tab, setTab] = useState<Tab>("Weekly");
+
+  // Shareable link: /leaderboard?event opens straight on the event standings
+  useEffect(() => {
+    if (urlHasEventFlag()) setTab("Event");
+  }, []);
 
   const today = todayStr();
   const year = Number(today.slice(0, 4));
@@ -61,6 +110,9 @@ export default function LeaderboardPage() {
   const weekly = weeklyRows(entries, weekStart);
   const monthly = monthlyTotals(entries, year, month);
   const annual = annualPivot(entries, year, month);
+  const evDates = eventDates();
+  const event = rangeRows(entries, evDates);
+  const eventWeeks = Math.ceil(evDates.length / 7);
   const badges = monthlyBadges(entries, year, month).filter((b) => b.winners.length > 0);
   const monthName = parseDateStr(today).toLocaleDateString(undefined, {
     month: "long",
@@ -148,35 +200,7 @@ export default function LeaderboardPage() {
             <p className="text-sm text-ink3">No scores this month yet.</p>
           ) : (
             <>
-              {/* Podium */}
-              <div className="mb-5 flex items-end justify-center gap-3">
-                {[1, 0, 2].map((rank) => {
-                  const p = monthly[rank];
-                  if (!p) return null;
-                  const heights = ["h-28", "h-20", "h-16"];
-                  const medals = ["🥇", "🥈", "🥉"];
-                  return (
-                    <div key={p.player} className="flex w-28 flex-col items-center gap-1">
-                      <span className="text-2xl">{medals[rank]}</span>
-                      <span className="font-display max-w-full truncate text-sm font-bold tracking-wide">
-                        {p.player}
-                      </span>
-                      <span
-                        className={`font-display text-xs font-semibold tabular-nums ${
-                          p.total >= 0 ? "text-up" : "text-down"
-                        }`}
-                      >
-                        {fmtMoney(p.total)}
-                      </span>
-                      <div
-                        className={`w-full rounded-t-lg border border-line bg-card2 ${heights[rank]} ${
-                          rank === 0 ? "border-gold/60 bg-gold/15" : ""
-                        }`}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
+              <Podium ranked={monthly} />
 
               {/* Badge strip */}
               <BadgeStrip badges={badges} />
@@ -245,6 +269,101 @@ export default function LeaderboardPage() {
                 </tbody>
               </table>
             </div>
+          )}
+        </section>
+      )}
+      {tab === "Event" && (
+        <section className="rounded-2xl border border-line bg-card p-5">
+          <h2 className="text-lg font-bold">🎄 {EVENT.name}</h2>
+          <p className="mb-4 text-sm text-ink3">
+            {shortDate(EVENT.start)} – {shortDate(EVENT.end)}
+          </p>
+          {event.length === 0 ? (
+            <p className="text-sm text-ink3">No event scores yet. Let the games begin!</p>
+          ) : (
+            <>
+              <Podium ranked={event} />
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-xs uppercase tracking-wide text-ink3">
+                      <th />
+                      {Array.from({ length: eventWeeks }, (_, w) => {
+                        const span = Math.min(7, evDates.length - w * 7);
+                        return (
+                          <th
+                            key={w}
+                            colSpan={span}
+                            className="border-l border-line pb-1 text-center font-semibold"
+                          >
+                            Week {w + 1}{" "}
+                            <span className="font-normal normal-case">
+                              ({shortDate(evDates[w * 7])} – {shortDate(addDaysStr(evDates[w * 7], span - 1))})
+                            </span>
+                          </th>
+                        );
+                      })}
+                      <th colSpan={eventWeeks + 1} className="border-l border-line" />
+                    </tr>
+                    <tr className="text-left text-xs uppercase tracking-wide text-ink3">
+                      <th className="pb-2 pr-3">Player</th>
+                      {evDates.map((d, i) => (
+                        <th
+                          key={d}
+                          className={`px-1.5 pb-2 text-center ${i % 7 === 0 ? "border-l border-line" : ""}`}
+                          title={shortDate(d)}
+                        >
+                          {DAY_ABBREV[weekdayMon0(d)]}
+                        </th>
+                      ))}
+                      {Array.from({ length: eventWeeks }, (_, w) => (
+                        <th
+                          key={w}
+                          className={`px-2 pb-2 text-right ${w === 0 ? "border-l border-line" : ""}`}
+                        >
+                          Wk {w + 1}
+                        </th>
+                      ))}
+                      <th className="pb-2 pl-3 text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {event.map((row, i) => (
+                      <tr key={row.player} className="border-t border-line">
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          {i === 0 && row.total > 0 && "👑 "}
+                          <NamePlate name={row.player} />
+                        </td>
+                        {row.cells.map((c, j) => (
+                          <td
+                            key={j}
+                            className={`px-1.5 text-center ${j % 7 === 0 ? "border-l border-line" : ""}`}
+                          >
+                            {cell(c)}
+                          </td>
+                        ))}
+                        {row.weekTotals.map((t, w) => (
+                          <td
+                            key={w}
+                            className={`px-2 text-right tabular-nums text-ink2 ${
+                              w === 0 ? "border-l border-line" : ""
+                            }`}
+                          >
+                            {fmtMoney(t)}
+                          </td>
+                        ))}
+                        <td
+                          className={`py-2.5 pl-3 text-right font-bold tabular-nums ${totalClass(row.total)}`}
+                        >
+                          {fmtMoney(row.total)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </section>
       )}
