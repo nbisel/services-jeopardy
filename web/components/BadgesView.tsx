@@ -15,6 +15,8 @@ export default function BadgesView({
   onPrev,
   onNext,
   emptyLabel,
+  hideNav = false,
+  notQualifiedLabel = "Nobody qualified this month.",
 }: {
   title: string;
   badges: Badge[];
@@ -23,6 +25,9 @@ export default function BadgesView({
   onPrev: () => void;
   onNext: () => void;
   emptyLabel: string;
+  /** Hide the month prev/next selector (e.g. for a fixed event period). */
+  hideNav?: boolean;
+  notQualifiedLabel?: string;
 }) {
   const awarded = badges.filter((b) => b.winners.length > 0);
 
@@ -30,7 +35,7 @@ export default function BadgesView({
     <div className="space-y-5">
       <div className="flex items-center justify-between">
         <h2 className="text-lg font-bold">{title}</h2>
-        <div className="flex items-center gap-2 text-sm">
+        <div className={`flex items-center gap-2 text-sm ${hideNav ? "hidden" : ""}`}>
           <button
             onClick={onPrev}
             className="rounded-md border border-line px-2 py-1 text-ink2 hover:bg-card2"
@@ -65,7 +70,7 @@ export default function BadgesView({
               <div className="mt-1 text-xs uppercase tracking-wide text-ink3">{b.label}</div>
               <p className="mt-0.5 text-xs text-ink3">{b.description}</p>
               {b.winners.length === 0 ? (
-                <p className="mt-2 text-sm text-ink3">Nobody qualified this month.</p>
+                <p className="mt-2 text-sm text-ink3">{notQualifiedLabel}</p>
               ) : (
                 <div className="mt-2 space-y-1.5">
                   {b.winners.map((w) => (

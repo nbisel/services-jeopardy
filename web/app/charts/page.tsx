@@ -237,7 +237,7 @@ export default function ChartsPage() {
       <section className="rounded-2xl border border-line bg-card p-5">
         <h2 className="mb-1 text-lg font-bold">📅 Team Correct Rate by Day</h2>
         <p className="mb-4 text-xs text-ink3">
-          All-time, passes excluded. Saturday is the $2,000 question — handle with care.
+          {EVENT_ONLY ? "Event days only" : "All-time"}, passes excluded. Saturday is the $2,000 question — handle with care.
         </p>
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={weekdays} margin={{ top: 24, right: 8, bottom: 0, left: 8 }} barCategoryGap="28%">

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useScores } from "@/lib/useScores";
+import { EVENT, EVENT_ONLY } from "@/lib/event";
 import { headToHead, records, streaks } from "@/lib/stats";
 import { computeAwardsForRange, tiedWinners, type RangeAggregate } from "@/lib/badges";
 import { fmtMoney, todayStr } from "@/lib/rules";
@@ -56,7 +57,13 @@ export default function RecordsPage() {
   const [b, setB] = useState("");
 
   const streakList = useMemo(() => streaks(entries), [entries]);
-  const recordList = useMemo(() => records(entries), [entries]);
+  const recordList = useMemo(
+    () =>
+      records(entries).map((r) =>
+        EVENT_ONLY && r.label === "Best week ever" ? { ...r, label: "Best week of the event" } : r
+      ),
+    [entries]
+  );
   const h2h = useMemo(
     () => (a && b && a !== b ? headToHead(entries, a, b) : null),
     [entries, a, b]
@@ -193,7 +200,7 @@ export default function RecordsPage() {
                       <div className={`font-bold tabular-nums ${s.total >= 0 ? "text-up" : "text-down"}`}>
                         {fmtMoney(s.total)}
                       </div>
-                      <div className="text-xs text-ink3">all-time</div>
+                      <div className="text-xs text-ink3">{EVENT_ONLY ? "event total" : "all-time"}</div>
                     </div>
                     <div>
                       <div className="font-bold tabular-nums">{pct(s.rate)}</div>
@@ -209,14 +216,20 @@ export default function RecordsPage() {
 
       {/* Hall of Champions */}
       <section className="rounded-2xl border border-line bg-card p-5">
-        <h2 className="mb-1 text-lg font-bold">🏆 Hall of Champions</h2>
-        <p className="mb-4 text-xs text-ink3">The best of each year, by the numbers.</p>
+        <h2 className="mb-1 text-lg font-bold">
+          {EVENT_ONLY ? "🏆 Event Champions" : "🏆 Hall of Champions"}
+        </h2>
+        <p className="mb-4 text-xs text-ink3">
+          {EVENT_ONLY
+            ? `The best of the ${EVENT.name}, by the numbers.`
+            : "The best of each year, by the numbers."}
+        </p>
         <div className="space-y-4">
           {championYears.map(({ year, awards }) => (
             <div key={year} className="rounded-xl border border-line bg-card2 p-4">
               <div className="font-display mb-3 text-xl font-black tracking-wide text-gold">
-                {year}
-                {year === currentYear && (
+                {EVENT_ONLY ? EVENT.name : year}
+                {!EVENT_ONLY && year === currentYear && (
                   <span className="ml-2 align-middle text-xs font-semibold uppercase tracking-wide text-ink3">
                     in progress
                   </span>
